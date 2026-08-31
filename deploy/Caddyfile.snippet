@@ -1,0 +1,7 @@
+# Дописать в /etc/caddy/Caddyfile, подставив своё имя поддомена.
+# Caddy сам выпишет сертификат Let's Encrypt — отдельной настройки TLS не нужно.
+
+hrum.duckdns.org {
+    encode zstd gzip
+    reverse_proxy localhost:3000
+}

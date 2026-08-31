@@ -1,0 +1,18 @@
+[Unit]
+Description=HRUM landing (site + telegram bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/hrum-landing
+EnvironmentFile=/opt/hrum-landing/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=5
+User=root
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

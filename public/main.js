@@ -246,4 +246,106 @@
   }
 
   window.hrumChars = chars;
+
+  /* ---------- Форма заявки ---------- */
+
+  const form = document.getElementById('lead-form');
+  const submitBtn = document.getElementById('submit-btn');
+  const formError = document.getElementById('form-error');
+  const thanks = document.getElementById('thanks');
+  const thanksLink = document.getElementById('thanks-link');
+  const formChar = chars[chars.length - 1];
+  const renderedAt = Date.now();
+
+  if (form) {
+    const setFieldError = (name, message) => {
+      const input = form.elements[name];
+      input.closest('.field').classList.toggle('is-invalid', Boolean(message));
+      form.querySelector(`[data-error-for="${name}"]`).textContent = message || '';
+    };
+
+    const clearErrors = () => {
+      for (const name of ['name', 'phone']) setFieldError(name, '');
+      formError.hidden = true;
+    };
+
+    const isReady = () =>
+      form.elements.name.value.trim().length >= 2 &&
+      form.elements.phone.value.replace(/\D/g, '').length >= 10;
+
+    // Существо смотрит на активное поле и начинает подпрыгивать,
+    // когда форму уже можно отправлять.
+    for (const name of ['name', 'phone']) {
+      const input = form.elements[name];
+
+      input.addEventListener('focus', () => {
+        const box = input.getBoundingClientRect();
+        formChar.lookAt(box.left + box.width / 2, box.top + box.height / 2);
+      });
+
+      input.addEventListener('input', () => {
+        setFieldError(name, '');
+        formChar.setMood(isReady() ? 'eager' : 'idle');
+        formChar.setFace(isReady() ? 'smile' : 'idle');
+      });
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearErrors();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Секунду…';
+
+      try {
+        const res = await fetch('/api/lead', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: form.elements.name.value,
+            phone: form.elements.phone.value,
+            website: form.elements.website.value,
+            renderedAt,
+          }),
+        });
+
+        if (res.status === 400) {
+          const data = await res.json();
+          for (const [field, message] of Object.entries(data.fields || {})) {
+            setFieldError(field, message);
+          }
+          formChar.setMood('sad');
+          formChar.setFace('hmm');
+          return;
+        }
+
+        if (res.status === 429) {
+          formError.textContent = 'Слишком много заявок подряд. Попробуй через несколько минут.';
+          formError.hidden = false;
+          formChar.setMood('sad');
+          return;
+        }
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const { redirect } = await res.json();
+        form.hidden = true;
+        thanks.hidden = false;
+        thanksLink.href = redirect;
+        formChar.setMood('eager');
+        formChar.setFace('smile');
+        setTimeout(() => { window.location.href = redirect; }, 1500);
+      } catch (err) {
+        formError.textContent = 'Не дошло. Проверь соединение и попробуй ещё раз.';
+        formError.hidden = false;
+        formChar.setMood('sad');
+      } finally {
+        // Кнопку возвращаем в строй, только если экран благодарности не показан:
+        // иначе посетитель уже уходит в телеграм.
+        if (thanks.hidden) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Забрать питомца в телеграм';
+        }
+      }
+    });
+  }
 })();

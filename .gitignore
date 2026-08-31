@@ -1,5 +1,11 @@
-.env
 node_modules/
-*.sqlite
 dist/
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 .gstack/
+
+# секреты: в репозитории живёт только .env.example
+.env
+.env.local
