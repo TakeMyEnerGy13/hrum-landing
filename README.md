@@ -9,6 +9,7 @@
 | | |
 |---|---|
 | Сайт | https://hrum-landing.taile9bb5d.ts.net |
+| Резервный адрес | https://hrumich.duckdns.org:88 |
 | Бот | https://t.me/hrumhrumtzbot |
 | Заявки уходят на | superhumansmm@yandex.ru |
 

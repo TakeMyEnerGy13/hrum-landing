@@ -26,17 +26,53 @@ tailscale funnel status                # проверить
 
 Отключить публикацию: `tailscale funnel --https=443 off`.
 
-**Запасной вариант.** Если Funnel окажется недоступен (он в статусе беты),
-быстрый туннель Cloudflare поднимается одной командой и даёт временный
-адрес:
+## Запасные пути
+
+Сайт доступен по трём независимым каналам. Первые два работают
+одновременно и постоянно — проверять их можно в любой момент.
+
+| | Адрес | Состояние |
+|---|---|---|
+| Основной | `https://hrum-landing.taile9bb5d.ts.net` | Tailscale Funnel |
+| Резервный | `https://hrumich.duckdns.org:88` | Caddy в докере, работает параллельно |
+| Аварийный | временный `*.trycloudflare.com` | юнит выключен, поднимается одной командой |
+
+**Резервный канал** уже настроен и ничего не требует: DuckDNS указывает на
+сервер, Caddy проксирует `hrumich.duckdns.org` на `172.19.0.1:3000`
+(адрес docker-моста, потому что Caddy живёт в контейнере). Сертификат
+Let's Encrypt Caddy выписывает сам. Порт 88 в адресе — плата за то, что
+443 занят VPN.
+
+Если Funnel отвалится, достаточно поменять адрес в письмах:
 
 ```bash
-cloudflared tunnel --url http://localhost:3000
+sed -i 's|^SITE_URL=.*|SITE_URL=https://hrumich.duckdns.org:88|' /opt/hrum-landing/hrum.conf
+systemctl restart hrum-landing
 ```
 
-Юнит для него лежит в `/etc/systemd/system/hrum-tunnel.service`
-(выключен): `systemctl enable --now hrum-tunnel`, адрес искать в
-`journalctl -u hrum-tunnel | grep trycloudflare`.
+**Аварийный канал** — быстрый туннель Cloudflare, если разом отпадут оба
+предыдущих:
+
+```bash
+systemctl enable --now hrum-tunnel
+journalctl -u hrum-tunnel | grep -o 'https://.*trycloudflare.com' | tail -1
+```
+
+Адрес там временный и меняется при каждом перезапуске, поэтому канал
+именно аварийный.
+
+### Грабля при правке Caddyfile
+
+`/opt/n8n-deploy/Caddyfile` проброшен в контейнер bind-монтом **файла**,
+а не каталога. `sed -i` пересоздаёт файл с новым inode, монтирование
+остаётся на старом, и контейнер продолжает видеть прежнее содержимое —
+`caddy reload` при этом молча применяет старый конфиг. Правки дописывать
+через `cat >>` либо после `sed -i` перезапускать контейнер:
+`docker restart n8n-deploy-caddy-1`.
+
+Перед любой правкой снимать копию: `cp Caddyfile Caddyfile.bak.$(date +%F-%H%M)`.
+В этом файле живёт и чужой сайт `tema-landing.duckdns.org` — после
+изменений проверять оба.
 
 ## Первая выкатка
 
