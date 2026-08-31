@@ -113,7 +113,7 @@ body {
   width: 100%;
   height: auto;
   opacity: 0;
-  transition: opacity .2s ease;
+  transition: opacity .14s ease;
 }
 
 .char-body + .char-body {
@@ -135,6 +135,75 @@ body {
   border-radius: 50%;
   z-index: 1;
   animation: shadow-pulse 4.2s ease-in-out infinite;
+}
+
+/* ---------- Речевое облачко ----------
+   Висит справа от существа и не влияет на поток: заголовок над и под ним
+   стоит на месте, что бы существо ни говорило. */
+
+.speech {
+  position: absolute;
+  left: 88%;
+  top: 24%;
+  z-index: 4;
+  padding: 11px 18px;
+  max-width: 190px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(28, 27, 25, .09);
+  font-family: Nunito, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--ink);
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.7) translateY(6px);
+  transform-origin: 0 80%;
+  transition: opacity .16s ease, transform .26s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.speech.is-visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+/* Хвостик к существу */
+.speech::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  bottom: 14px;
+  width: 12px;
+  height: 12px;
+  background: var(--card);
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+
+/* Подсказка до первого клика мягко покачивается, чтобы её заметили */
+.speech.is-hint.is-visible { animation: bob 2.6s ease-in-out infinite; }
+
+/* Раздражение — облачко холоднее по тону */
+.speech.is-cross {
+  background: #2B2926;
+  border-color: #2B2926;
+  color: #FFF;
+}
+
+.speech.is-cross::after {
+  background: #2B2926;
+  border-color: #2B2926;
+}
+
+@keyframes bob {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1) translateY(-5px); }
 }
 
 /* ---------- Глаза ----------
@@ -409,7 +478,22 @@ body {
 
 @media (max-width: 760px) {
   .screen { padding: 48px 20px; }
-  .hero-char { width: min(56vw, 260px); }
+
+  /* На узком экране существо чуть уже, а облачко уезжает в освободившуюся
+     полосу справа и переносит текст: так оно не садится ни на заголовок,
+     ни на лицо. */
+  .speech {
+    left: 100%;
+    top: 16%;
+    max-width: 96px;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .speech::after { bottom: 11px; }
+  .hero-char { width: min(48vw, 220px); }
   .lede { font-size: 16px; }
   .form-wrap { grid-template-columns: 1fr; gap: 20px; }
   .form-col--char { order: -1; }

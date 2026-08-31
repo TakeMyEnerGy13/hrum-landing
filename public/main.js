@@ -1,4 +1,4 @@
-/* ХРУМ — жизнь персонажа: смена настроений, слежение за курсором,
+/* ХРУМ — жизнь персонажа: смена настроений, реплики, слежение за курсором,
    моргание, реакция на тык. */
 
 (() => {
@@ -8,13 +8,21 @@
 
   // Лица, между которыми существо переключается само, когда его не трогают.
   const IDLE_MOODS = ['idle', 'smile', 'hmm', 'silly'];
-  const IDLE_MIN = 4500;
-  const IDLE_MAX = 8500;
+  const IDLE_MIN = 2200;
+  const IDLE_MAX = 4200;
 
-  // Сколько кликов подряд превращают смущение в раздражение,
-  // и за какое время счётчик успокаивается.
+  // Пороги раздражения по числу кликов подряд.
   const RAGE_AT = 7;
-  const RAGE_WINDOW = 2500;
+  const RAGE_HARD = 10;
+
+  // Сколько нужно НЕ трогать существо, чтобы оно остыло. Пока по нему кликают,
+  // таймер сбрасывается на каждом клике — состояние держится, а не тикает
+  // от первого нажатия.
+  const COOLDOWN_SOFT = 1800;
+  const COOLDOWN_RAGE = 3200;
+
+  // Когда предложить кликнуть, если посетитель ещё ни разу не трогал.
+  const HINT_AFTER = 3500;
 
   // Насколько далеко зрачок может уехать от центра белка: доля от свободного
   // места между краем зрачка и краем белка. Меньше 1, чтобы зрачок никогда
@@ -24,12 +32,14 @@
   // Дистанция в px, на которой взгляд выкручивается на максимум.
   const FULL_LOOK_AT = 240;
 
-  function createChar(host, { clickable }) {
+  function createChar(host, { clickable, speech }) {
     if (!host || !template) return null;
 
     host.prepend(template.content.cloneNode(true));
 
     const figure = host.querySelector('.char-figure');
+    const bubble = speech ? host.querySelector(speech) : null;
+    const bubbleText = bubble ? bubble.querySelector('span') : null;
     const faces = new Map(
       [...host.querySelectorAll('.char-body')].map((img) => [img.dataset.mood, img]),
     );
@@ -41,14 +51,29 @@
 
     let mood = 'idle';
     let idleTimer = null;
+    let cooldownTimer = null;
+    let hintTimer = null;
     let clicks = 0;
-    let rageTimer = null;
+    let everClicked = false;
 
     function setFace(next) {
       if (next === mood || !faces.has(next)) return;
       faces.get(mood).classList.remove('is-active');
       faces.get(next).classList.add('is-active');
       mood = next;
+    }
+
+    function say(text, { cross = false, hint = false } = {}) {
+      if (!bubble) return;
+      bubbleText.textContent = text;
+      bubble.classList.toggle('is-cross', cross);
+      bubble.classList.toggle('is-hint', hint);
+      bubble.classList.add('is-visible');
+    }
+
+    function hush() {
+      if (!bubble) return;
+      bubble.classList.remove('is-visible', 'is-hint', 'is-cross');
     }
 
     // «Мешок»: лица тасуются и разбираются по одному, пока не кончатся.
@@ -77,13 +102,13 @@
       }, wait);
     }
 
-    // Задержать реакцию на экране, потом вернуться к спокойной ротации.
-    function holdThenIdle(ms) {
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        setFace('idle');
-        scheduleIdle();
-      }, ms);
+    // Отойти можно только в тишине: вызывается, когда по существу
+    // перестали кликать на достаточно долгий срок.
+    function cooldown() {
+      clicks = 0;
+      hush();
+      setFace('idle');
+      scheduleIdle();
     }
 
     function lookAt(x, y) {
@@ -146,19 +171,33 @@
       void figure.offsetWidth; // рестарт анимации
       figure.classList.add('is-poked');
 
+      everClicked = true;
+      clearTimeout(hintTimer);
       clicks += 1;
-      clearTimeout(rageTimer);
-      rageTimer = setTimeout(() => { clicks = 0; }, RAGE_WINDOW);
 
-      if (clicks >= RAGE_AT) {
+      // Ротация настроений на паузе, пока с существом взаимодействуют.
+      clearTimeout(idleTimer);
+      clearTimeout(cooldownTimer);
+
+      let wait = COOLDOWN_SOFT;
+
+      if (clicks >= RAGE_HARD) {
         setFace('annoyed');
-        burst(event, ['💢', '😤']);
-        holdThenIdle(2600);
+        say('Эй, хватит :(', { cross: true });
+        burst(event, ['😤', '💢']);
+        wait = COOLDOWN_RAGE;
+      } else if (clicks >= RAGE_AT) {
+        setFace('annoyed');
+        say('Достаточно', { cross: true });
+        burst(event, ['💢']);
+        wait = COOLDOWN_RAGE;
       } else {
         setFace('shy');
+        hush();
         burst(event, ['❤️', '✨', '🍪']);
-        holdThenIdle(1600);
       }
+
+      cooldownTimer = setTimeout(cooldown, wait);
     }
 
     if (!reduced) {
@@ -168,13 +207,31 @@
 
     if (clickable) {
       host.addEventListener('click', poke);
+      if (bubble) {
+        hintTimer = setTimeout(() => {
+          if (!everClicked) say('Кликни на меня', { hint: true });
+        }, HINT_AFTER);
+      }
     }
 
-    return { host, figure, lookAt, setMood, setFace, getMood: () => mood };
+    return {
+      host,
+      figure,
+      lookAt,
+      setMood,
+      setFace,
+      say,
+      hush,
+      getMood: () => mood,
+      getClicks: () => clicks,
+    };
   }
 
   const chars = [
-    createChar(document.getElementById('hero-char'), { clickable: true }),
+    createChar(document.getElementById('hero-char'), {
+      clickable: true,
+      speech: '#hero-speech',
+    }),
     createChar(document.getElementById('form-char'), { clickable: false }),
   ].filter(Boolean);
 
