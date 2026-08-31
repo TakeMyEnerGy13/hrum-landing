@@ -105,11 +105,23 @@ body {
   transform-origin: 50% 92%;
 }
 
+/* Лица лежат стопкой: первое держит размер контейнера, остальные
+   накладываются поверх. Переключение — сменой класса, с коротким
+   кроссфейдом, поэтому смена настроения не мигает. */
 .char-body {
   display: block;
   width: 100%;
   height: auto;
+  opacity: 0;
+  transition: opacity .2s ease;
 }
+
+.char-body + .char-body {
+  position: absolute;
+  inset: 0;
+}
+
+.char-body.is-active { opacity: 1; }
 
 .char-shadow {
   position: absolute;

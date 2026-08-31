@@ -11,6 +11,27 @@
 </head>
 <body>
 
+<!-- Шаблон существа: все лица лежат стопкой, видимое переключается классом.
+     Так смена настроения не мигает и не ждёт загрузки. -->
+<template id="char-template">
+  <div class="char-figure">
+    <img class="char-body is-active" data-mood="idle" src="/assets/hrum-idle.webp" alt="ХРУМ — существо-питомец">
+    <img class="char-body" data-mood="smile" src="/assets/hrum-smile.webp" alt="" aria-hidden="true">
+    <img class="char-body" data-mood="hmm" src="/assets/hrum-hmm.webp" alt="" aria-hidden="true">
+    <img class="char-body" data-mood="silly" src="/assets/hrum-silly.webp" alt="" aria-hidden="true">
+    <img class="char-body" data-mood="shy" src="/assets/hrum-shy.webp" alt="" aria-hidden="true">
+    <img class="char-body" data-mood="annoyed" src="/assets/hrum-annoyed.webp" alt="" aria-hidden="true">
+    <div class="eye eye--l">
+      <div class="pupil"></div>
+      <div class="lid"></div>
+    </div>
+    <div class="eye eye--r">
+      <div class="pupil"></div>
+      <div class="lid"></div>
+    </div>
+  </div>
+</template>
+
 <section class="screen screen--hero">
   <p class="eyebrow">трекер привычек</p>
 
@@ -18,17 +39,6 @@
     <span class="title__line">ЗАВЕДИ</span>
 
     <div class="hero-char" id="hero-char">
-      <div class="char-figure">
-        <img class="char-body" src="/assets/char.png" alt="ХРУМ — существо-питомец" draggable="false">
-        <div class="eye eye--l">
-          <div class="pupil"></div>
-          <div class="lid"></div>
-        </div>
-        <div class="eye eye--r">
-          <div class="pupil"></div>
-          <div class="lid"></div>
-        </div>
-      </div>
       <div class="char-shadow"></div>
     </div>
 
@@ -90,17 +100,6 @@
     <div class="form-col form-col--char">
       <div class="bubble">ну чего ты</div>
       <div class="hero-char hero-char--small" id="form-char">
-        <div class="char-figure">
-          <img class="char-body" src="/assets/char.png" alt="" draggable="false">
-          <div class="eye eye--l">
-            <div class="pupil"></div>
-            <div class="lid"></div>
-          </div>
-          <div class="eye eye--r">
-            <div class="pupil"></div>
-            <div class="lid"></div>
-          </div>
-        </div>
         <div class="char-shadow"></div>
       </div>
     </div>
