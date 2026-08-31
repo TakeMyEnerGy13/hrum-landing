@@ -76,7 +76,9 @@ body {
 .title__line--accent {
   color: var(--accent);
   z-index: 2;
-  margin-top: -.34em;
+  /* Раньше было -.34em и слово подпирало существо снизу — оно буквально
+     стояло на буквах. Теперь между ногами и строкой есть воздух. */
+  margin-top: -.06em;
 }
 
 .hero-char {
@@ -90,7 +92,7 @@ body {
 }
 
 .hero-char--small {
-  width: clamp(170px, 20vw, 240px);
+  width: clamp(200px, 24vw, 290px);
   margin: 0;
   cursor: default;
 }
@@ -497,7 +499,7 @@ body {
   .lede { font-size: 16px; }
   .form-wrap { grid-template-columns: 1fr; gap: 20px; }
   .form-col--char { order: -1; }
-  .hero-char--small { width: 150px; }
+  .hero-char--small { width: 190px; }
   .bubble { font-size: 14px; }
   .scroll-hint { display: none; }
 }

@@ -7,7 +7,7 @@
   const template = document.getElementById('char-template');
 
   // Лица, между которыми существо переключается само, когда его не трогают.
-  const IDLE_MOODS = ['idle', 'smile', 'hmm', 'silly'];
+  const IDLE_MOODS = ['idle', 'smile', 'hmm', 'silly', 'wistle'];
   const IDLE_MIN = 2200;
   const IDLE_MAX = 4200;
 
