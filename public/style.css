@@ -95,14 +95,20 @@ body {
   cursor: default;
 }
 
-.char-body {
-  display: block;
-  width: 100%;
-  height: auto;
+/* Тело и глаза лежат в одном слое и трансформируются вместе: иначе при
+   squash & stretch глаза остаются на месте и выглядят наклеенными сверху.
+   Тень намеренно снаружи — она принадлежит полу, а не существу. */
+.char-figure {
   position: relative;
   z-index: 2;
   animation: breathe 4.2s ease-in-out infinite;
   transform-origin: 50% 92%;
+}
+
+.char-body {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .char-shadow {
@@ -336,9 +342,9 @@ body {
 
 /* ---------- Состояния существа ---------- */
 
-.is-eager .char-body { animation: hop .5s cubic-bezier(.34, 1.56, .64, 1) infinite alternate; }
-.is-sad .char-body { animation: none; transform: rotate(-4deg) translateY(5px); }
-.is-poked .char-body { animation: squash .44s cubic-bezier(.34, 1.56, .64, 1); }
+.is-eager .char-figure { animation: hop .5s cubic-bezier(.34, 1.56, .64, 1) infinite alternate; }
+.is-sad .char-figure { animation: none; transform: rotate(-4deg) translateY(5px); }
+.is-poked .char-figure { animation: squash .44s cubic-bezier(.34, 1.56, .64, 1); }
 
 /* ---------- Анимации ---------- */
 
