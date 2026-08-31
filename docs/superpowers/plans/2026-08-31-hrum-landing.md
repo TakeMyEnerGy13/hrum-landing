@@ -271,7 +271,7 @@ describe('validateLead', () => {
   });
 
   it('вырезает управляющие символы из имени', () => {
-    const r = validateLead({ name: 'Артём', phone: '+79991234567' });
+    const r = validateLead({ name: 'Ар\u0007тём', phone: '+79991234567' });
     expect(r.ok && r.value.name).toBe('Артём');
   });
 
@@ -357,7 +357,7 @@ export function normalizePhone(raw: string): string | null {
 
 const nameSchema = z
   .string()
-  .transform((s) => s.replace(/[ -]/g, '').trim())
+  .transform((s) => s.replace(/[\u0000-\u001F\u007F]/g, '').trim())
   .refine((s) => s.length >= 2 && s.length <= 60, {
     message: 'Имя от 2 до 60 символов',
   });
