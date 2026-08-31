@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ХРУМ — питомец, который растёт от твоих привычек</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<section class="screen screen--hero">
+  <p class="eyebrow">трекер привычек</p>
+
+  <h1 class="hero-stack">
+    <span class="title__line">ЗАВЕДИ</span>
+
+    <div class="hero-char" id="hero-char">
+      <img class="char-body" src="/assets/char.png" alt="ХРУМ — существо-питомец" draggable="false">
+      <div class="eye eye--l">
+        <div class="pupil"></div>
+        <div class="lid"></div>
+      </div>
+      <div class="eye eye--r">
+        <div class="pupil"></div>
+        <div class="lid"></div>
+      </div>
+      <div class="char-shadow"></div>
+    </div>
+
+    <span class="title__line title__line--accent">ПРИВЫЧКУ</span>
+  </h1>
+
+  <p class="lede">
+    Это ХРУМ. Он ест твои выполненные привычки и растёт.
+    Забросишь — загрустит. Совесть в виде питомца работает лучше уведомлений.
+  </p>
+
+  <ul class="habits">
+    <li class="habit"><span aria-hidden="true">💧</span>вода</li>
+    <li class="habit"><span aria-hidden="true">🏃</span>движение</li>
+    <li class="habit"><span aria-hidden="true">📖</span>чтение</li>
+  </ul>
+
+  <a class="btn btn--primary" href="#form">Завести питомца</a>
+
+  <div class="scroll-hint" aria-hidden="true">
+    <span>он ждёт</span>
+    <svg width="14" height="20" viewBox="0 0 14 20" fill="none">
+      <path d="M7 1v16m0 0 5-5m-5 5-5-5" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+</section>
+
+<section class="screen screen--form" id="form">
+  <div class="form-wrap">
+    <div class="form-col">
+      <h2 class="form-title">Забери своего ХРУМа</h2>
+      <p class="form-sub">Оставь контакты — и он будет ждать тебя в телеграме.</p>
+
+      <form id="lead-form" novalidate>
+        <label class="field">
+          <span class="field__label">Как тебя зовут</span>
+          <input type="text" name="name" autocomplete="name" placeholder="Артём" required>
+          <span class="field__error" data-error-for="name"></span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Телефон</span>
+          <input type="tel" name="phone" autocomplete="tel" placeholder="+7 999 123-45-67" required>
+          <span class="field__error" data-error-for="phone"></span>
+        </label>
+
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <button type="submit" class="btn btn--primary btn--wide" id="submit-btn">
+          Забрать питомца в телеграм
+        </button>
+
+        <p class="form-error" id="form-error" hidden></p>
+        <p class="form-note">Никакого спама. Только ХРУМ.</p>
+      </form>
+    </div>
+
+    <div class="form-col form-col--char">
+      <div class="bubble">ну чего ты</div>
+      <div class="hero-char hero-char--small" id="form-char">
+        <img class="char-body" src="/assets/char.png" alt="" draggable="false">
+        <div class="eye eye--l">
+          <div class="pupil"></div>
+          <div class="lid"></div>
+        </div>
+        <div class="eye eye--r">
+          <div class="pupil"></div>
+          <div class="lid"></div>
+        </div>
+        <div class="char-shadow"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="thanks" id="thanks" hidden>
+    <div class="thanks__emoji">🐣</div>
+    <h2>Готово! Забираем питомца…</h2>
+    <p>Сейчас откроется телеграм. Если ничего не произошло —
+      <a id="thanks-link" href="#">открой бота вручную</a>.</p>
+  </div>
+</section>
+
+<script src="/main.js"></script>
+</body>
+</html>
