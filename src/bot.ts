@@ -1,5 +1,13 @@
-import { Bot } from 'grammy';
+import { Bot, InputFile } from 'grammy';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Store } from './store.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+// Тот же файл отдаётся и сайтом, поэтому лежит в public.
+const HELLO_PHOTO = resolve(here, '../public/assets/hrum-hello.jpg');
 
 export type StartOutcome = {
   kind: 'welcome' | 'known' | 'anon';
@@ -75,8 +83,15 @@ export function createBot(deps: { token: string; store: Store; siteUrl: string }
       await ctx.api.editMessageText(ctx.chat.id, message.message_id, frame);
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await ctx.api.editMessageText(ctx.chat.id, message.message_id, outcome.text);
+    await new Promise((r) => setTimeout(r, 600));
+
+    // Вылупился — показываем самого ХРУМа. Если картинки на месте нет,
+    // приветствие всё равно доходит текстом, просто без фото.
+    if (existsSync(HELLO_PHOTO)) {
+      await ctx.replyWithPhoto(new InputFile(HELLO_PHOTO), { caption: outcome.text });
+    } else {
+      await ctx.api.editMessageText(ctx.chat.id, message.message_id, outcome.text);
+    }
   });
 
   bot.catch((err) => {
