@@ -63,22 +63,34 @@ describe('validateLead', () => {
 
 describe('detectSpam', () => {
   it('ловит заполненный honeypot', () => {
-    expect(detectSpam({ website: 'http://spam.example' })).toBe(true);
+    expect(detectSpam({ website: 'http://spam.example', elapsedMs: 5000 })).toBe(true);
   });
 
   it('игнорирует пустой honeypot', () => {
-    expect(detectSpam({ website: '   ' })).toBe(false);
+    expect(detectSpam({ website: '   ', elapsedMs: 5000 })).toBe(false);
   });
 
   it('ловит отправку быстрее 2 секунд', () => {
-    expect(detectSpam({ renderedAt: 10_000 }, 11_000)).toBe(true);
+    expect(detectSpam({ elapsedMs: 900 })).toBe(true);
   });
 
   it('пропускает отправку через 3 секунды', () => {
-    expect(detectSpam({ renderedAt: 10_000 }, 13_000)).toBe(false);
+    expect(detectSpam({ elapsedMs: 3000 })).toBe(false);
   });
 
-  it('пропускает заявку без renderedAt', () => {
-    expect(detectSpam({})).toBe(false);
+  // Раньше сюда приходила абсолютная метка времени клиента, и её сравнивали
+  // с часами сервера. У посетителя со спешащими часами разность уходила
+  // в минус, заявка считалась спамом и молча пропадала.
+  it('не зависит от расхождения часов клиента и сервера', () => {
+    expect(detectSpam({ elapsedMs: 30_000 })).toBe(false);
+  });
+
+  it('отвергает заявку без длительности заполнения', () => {
+    expect(detectSpam({})).toBe(true);
+  });
+
+  it('отвергает отрицательную и абсурдно большую длительность', () => {
+    expect(detectSpam({ elapsedMs: -5000 })).toBe(true);
+    expect(detectSpam({ elapsedMs: 25 * 60 * 60 * 1000 })).toBe(true);
   });
 });

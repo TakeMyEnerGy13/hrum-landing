@@ -22,7 +22,7 @@ describe('POST /api/lead', () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Артём', phone: '8 999 123-45-67' },
+      payload: { name: 'Артём', phone: '8 999 123-45-67', elapsedMs: 5000 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -35,7 +35,7 @@ describe('POST /api/lead', () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Артём', phone: '8 999 123-45-67' },
+      payload: { name: 'Артём', phone: '8 999 123-45-67', elapsedMs: 5000 },
     });
 
     const token = new URL(res.json().redirect).searchParams.get('start')!;
@@ -48,7 +48,7 @@ describe('POST /api/lead', () => {
     await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Артём', phone: '+79991234567' },
+      payload: { name: 'Артём', phone: '+79991234567', elapsedMs: 5000 },
     });
 
     expect(deliver).toHaveBeenCalledOnce();
@@ -61,7 +61,7 @@ describe('POST /api/lead', () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Артём', phone: '+79991234567' },
+      payload: { name: 'Артём', phone: '+79991234567', elapsedMs: 5000 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -74,7 +74,7 @@ describe('POST /api/lead', () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Артём', phone: 'позвони мне' },
+      payload: { name: 'Артём', phone: 'позвони мне', elapsedMs: 5000 },
     });
 
     expect(res.statusCode).toBe(400);
@@ -90,7 +90,7 @@ describe('POST /api/lead', () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Бот', phone: '+79991234567', website: 'http://spam' },
+      payload: { name: 'Бот', phone: '+79991234567', website: 'http://spam', elapsedMs: 5000 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -104,7 +104,7 @@ describe('POST /api/lead', () => {
     const res = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Бот', phone: '+79991234567', renderedAt: Date.now() - 500 },
+      payload: { name: 'Бот', phone: '+79991234567', elapsedMs: 500 },
     });
 
     expect(res.statusCode).toBe(200);
@@ -119,7 +119,7 @@ describe('POST /api/lead', () => {
       const ok = await server.inject({
         method: 'POST',
         url: '/api/lead',
-        payload: { name: `Гость ${i}`, phone: '+79991234567' },
+        payload: { name: `Гость ${i}`, phone: '+79991234567', elapsedMs: 5000 },
       });
       expect(ok.statusCode).toBe(200);
     }
@@ -127,7 +127,7 @@ describe('POST /api/lead', () => {
     const blocked = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Шестой', phone: '+79991234567' },
+      payload: { name: 'Шестой', phone: '+79991234567', elapsedMs: 5000 },
     });
 
     expect(blocked.statusCode).toBe(429);
@@ -148,17 +148,52 @@ describe('POST /api/lead', () => {
     const lead = await server.inject({
       method: 'POST',
       url: '/api/lead',
-      payload: { name: 'Артём', phone: '+79991234567' },
+      payload: { name: 'Артём', phone: '+79991234567', elapsedMs: 5000 },
     });
 
     expect(lead.statusCode).toBe(200);
     await server.close();
   });
 
-  it('healthz отвечает', async () => {
+  it('healthz отвечает и показывает число недоставленных писем', async () => {
     const server = await app();
     const res = await server.inject({ method: 'GET', url: '/healthz' });
-    expect(res.json()).toEqual({ ok: true });
+    expect(res.json()).toEqual({ ok: true, undelivered: 0 });
+    await server.close();
+  });
+
+  it('прямой POST без длительности заполнения не создаёт заявку', async () => {
+    // Скрипт, бьющий мимо формы, не присылает elapsedMs. Раньше это было
+    // fail-open: проверка тихо пропускалась и заявка проходила.
+    const server = await app();
+    const res = await server.inject({
+      method: 'POST',
+      url: '/api/lead',
+      payload: { name: 'Скрипт', phone: '+79991234567' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(deliver).not.toHaveBeenCalled();
+    expect(store.countUndelivered()).toBe(0);
+    await server.close();
+  });
+
+  it('не ждёт отправки письма перед ответом посетителю', async () => {
+    // Пока письмо уходило синхронно, зависший SMTP держал посетителя
+    // на экране «Секунду…» и мог лишить его редиректа в бота.
+    let release: () => void = () => {};
+    deliver.mockImplementation(() => new Promise((r) => { release = () => r('sent'); }));
+
+    const server = await app();
+    const res = await server.inject({
+      method: 'POST',
+      url: '/api/lead',
+      payload: { name: 'Артём', phone: '+79991234567', elapsedMs: 5000 },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().redirect).toBeTruthy();
+    release();
     await server.close();
   });
 });

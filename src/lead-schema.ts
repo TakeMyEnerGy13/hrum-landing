@@ -56,12 +56,26 @@ export function validateLead(raw: unknown): ValidationResult {
   return { ok: true, value: { name: parsed.data.name, phone } };
 }
 
-/** Honeypot и слишком быстрая отправка — два признака небраузерного клиента. */
-export function detectSpam(
-  raw: { website?: string; renderedAt?: number },
-  now: number = Date.now(),
-): boolean {
+/** Быстрее этого форму заполняет только скрипт. */
+const MIN_FILL_MS = 2000;
+
+/** Дольше этого — вкладка провисела сутки; метка бесполезна. */
+const MAX_FILL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Honeypot и слишком быстрая отправка — два признака небраузерного клиента.
+ *
+ * Длительность заполнения приходит с клиента уже посчитанной. Раньше сюда
+ * приходила абсолютная метка времени и сравнивалась с часами сервера: у
+ * посетителя со спешащими часами разность уходила в минус, и честная заявка
+ * молча отбрасывалась. Обе метки должны сниматься по одним часам.
+ *
+ * Отсутствие длительности считается подозрительным: браузер её всегда
+ * присылает, а прямой POST мимо формы — нет.
+ */
+export function detectSpam(raw: { website?: string; elapsedMs?: number }): boolean {
   if (typeof raw.website === 'string' && raw.website.trim() !== '') return true;
-  if (typeof raw.renderedAt === 'number' && now - raw.renderedAt < 2000) return true;
+  if (typeof raw.elapsedMs !== 'number' || !Number.isFinite(raw.elapsedMs)) return true;
+  if (raw.elapsedMs < MIN_FILL_MS || raw.elapsedMs > MAX_FILL_MS) return true;
   return false;
 }

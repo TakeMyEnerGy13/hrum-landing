@@ -12,6 +12,12 @@ const HELLO_PHOTO = resolve(here, '../public/assets/hrum-hello.jpg');
 export type StartOutcome = {
   kind: 'welcome' | 'known' | 'anon';
   text: string;
+  /**
+   * Помечает заявку забранной. Вызывается только после того, как приветствие
+   * реально доставлено: иначе сбой Telegram посреди анимации оставлял
+   * человека с застывшим яйцом, а заявку — навсегда «забранной».
+   */
+  commit: () => void;
 };
 
 export const HATCH_STEPS = ['🥚', '🥚💥', '🐣'] as const;
@@ -34,27 +40,34 @@ export function resolveStart(
     // так перебор токенов не даёт подсказок.
     return {
       kind: 'anon',
+      commit: () => {},
       text:
         'Привет! Я ХРУМ — питомец, который растёт от твоих привычек.\n\n' +
         `Чтобы завести своего, оставь заявку на сайте: ${deps.siteUrl}`,
     };
   }
 
-  const claimed = deps.store.markClaimed(lead.token, tgUserId);
+  const greeting =
+    `${lead.name}, привет! Спасибо за регистрацию 🎉\n\n` +
+    'Я твой ХРУМ. Пока я маленький, но с каждой выполненной привычкой буду расти.\n' +
+    'Как только запустимся — напишу тебе первым.';
 
-  if (!claimed) {
+  if (lead.claimed_at) {
+    // Благодарность повторяется целиком: если в прошлый раз доставка
+    // оборвалась на полпути, человек всё равно её увидит.
     return {
       kind: 'known',
-      text: `${lead.name}, мы уже знакомы! Я тебя помню и никуда не убежал 🐣`,
+      commit: () => {},
+      text: `${greeting}\n\nМы уже знакомы, но я рад тебя видеть снова 🐣`,
     };
   }
 
   return {
     kind: 'welcome',
-    text:
-      `${lead.name}, привет! Спасибо за регистрацию 🎉\n\n` +
-      'Я твой ХРУМ. Пока я маленький, но с каждой выполненной привычкой буду расти.\n' +
-      'Как только запустимся — напишу тебе первым.',
+    text: greeting,
+    commit: () => {
+      deps.store.markClaimed(lead.token, tgUserId);
+    },
   };
 }
 
@@ -71,6 +84,7 @@ export function createBot(deps: { token: string; store: Store; siteUrl: string }
 
     if (outcome.kind !== 'welcome') {
       await ctx.reply(outcome.text);
+      outcome.commit();
       return;
     }
 
@@ -85,13 +99,18 @@ export function createBot(deps: { token: string; store: Store; siteUrl: string }
 
     await new Promise((r) => setTimeout(r, 600));
 
-    // Вылупился — показываем самого ХРУМа. Если картинки на месте нет,
-    // приветствие всё равно доходит текстом, просто без фото.
+    // Вылупился — показываем самого ХРУМа. Фото нельзя вставить
+    // редактированием текстового сообщения, поэтому кадр с яйцом убираем,
+    // иначе он остаётся висеть в чате отдельной строкой.
     if (existsSync(HELLO_PHOTO)) {
+      await ctx.api.deleteMessage(ctx.chat.id, message.message_id).catch(() => {});
       await ctx.replyWithPhoto(new InputFile(HELLO_PHOTO), { caption: outcome.text });
     } else {
       await ctx.api.editMessageText(ctx.chat.id, message.message_id, outcome.text);
     }
+
+    // Доставлено — только теперь заявка считается забранной.
+    outcome.commit();
   });
 
   bot.catch((err) => {

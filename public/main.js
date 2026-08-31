@@ -304,7 +304,9 @@
             name: form.elements.name.value,
             phone: form.elements.phone.value,
             website: form.elements.website.value,
-            renderedAt,
+            // Длительность, а не метка времени: сравнение клиентских часов
+            // с серверными отбрасывало заявки у людей со спешащими часами.
+            elapsedMs: Date.now() - renderedAt,
           }),
         });
 

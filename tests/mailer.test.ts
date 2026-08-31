@@ -73,4 +73,58 @@ describe('mailer', () => {
 
     await expect(mailer.retryPending()).resolves.toBeUndefined();
   });
+
+  it('пока письмо ещё отправляется, ретрай не берёт ту же заявку повторно', async () => {
+    // Статус в базе остаётся pending всё время отправки, поэтому фоновый
+    // ретрай успевал подхватить заявку и заказчик получал два одинаковых письма.
+    let release: () => void = () => {};
+    const hanging = new Promise<void>((r) => { release = r; });
+    const sendMail = vi.fn().mockImplementation(() => hanging.then(() => ({})));
+
+    const mailer = makeMailer({ sendMail });
+    const lead = store.insertLead({ name: 'Артём', phone: '+79991234567' });
+
+    const first = mailer.deliver(lead);
+    const retry = mailer.retryPending();
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(sendMail).toHaveBeenCalledTimes(1);
+
+    release();
+    await Promise.all([first, retry]);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('исчерпав быстрые попытки, заявка остаётся в очереди с большей паузой', async () => {
+    // Раньше статус failed был терминальным: заявка навсегда исчезала из
+    // очереди, и письмо не уходило даже после починки SMTP.
+    const sendMail = vi.fn().mockRejectedValue(new Error('smtp down'));
+    const mailer = makeMailer({ sendMail }, 2);
+    const lead = store.insertLead({ name: 'Артём', phone: '+79991234567' });
+
+    await mailer.deliver(lead);
+    await mailer.deliver(store.findByToken(lead.token)!);
+
+    const row = store.findByToken(lead.token)!;
+    expect(row.mail_status).toBe('failed');
+
+    // Сразу повторять не нужно — пауза ещё не вышла.
+    expect(store.dueForRetry(Date.now())).toHaveLength(0);
+
+    // Но через паузу заявка возвращается в очередь, а не пропадает.
+    const later = Date.now() + 6 * 60 * 60 * 1000;
+    expect(store.dueForRetry(later).map((l) => l.id)).toEqual([lead.id]);
+
+    sendMail.mockResolvedValue({});
+    await mailer.retryPending(later);
+    expect(store.findByToken(lead.token)!.mail_status).toBe('sent');
+  });
+
+  it('считает недоставленные заявки для healthz', () => {
+    const a = store.insertLead({ name: 'A', phone: '+79991234561' });
+    store.insertLead({ name: 'B', phone: '+79991234562' });
+    store.setMailStatus(a.id, 'sent', 1);
+
+    expect(store.countUndelivered()).toBe(1);
+  });
 });

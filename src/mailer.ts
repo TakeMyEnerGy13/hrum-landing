@@ -14,7 +14,7 @@ export type Transport = {
 
 export type Mailer = {
   deliver(lead: LeadRow): Promise<MailStatus>;
-  retryPending(): Promise<void>;
+  retryPending(now?: number): Promise<void>;
 };
 
 export type MailerDeps = {
@@ -33,13 +33,26 @@ export function createSmtpTransport(user: string, pass: string): Transport {
     port: 465,
     secure: true,
     auth: { user, pass },
+    // Без явных таймаутов зависший SMTP держит соединение минутами.
+    // Заявка уже сохранена, поэтому лучше быстро сдаться и уйти в ретрай.
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 15_000,
   }) as Transport;
 }
 
 export function createMailer(deps: MailerDeps): Mailer {
   const maxAttempts = deps.maxAttempts ?? 5;
 
+  // Заявки, письма по которым отправляются прямо сейчас. Статус в базе всё
+  // это время остаётся pending, поэтому без такой отметки фоновый ретрай
+  // подхватывал ту же заявку и заказчик получал два одинаковых письма.
+  const inFlight = new Set<number>();
+
   async function deliver(lead: LeadRow): Promise<MailStatus> {
+    if (inFlight.has(lead.id)) return lead.mail_status;
+    inFlight.add(lead.id);
+
     const email = renderLeadEmail({
       name: lead.name,
       phone: lead.phone,
@@ -61,17 +74,34 @@ export function createMailer(deps: MailerDeps): Mailer {
       deps.store.setMailStatus(lead.id, 'sent', attempts);
       return 'sent';
     } catch (err) {
-      // Заявка уже сохранена, поэтому сбой почты не теряет её:
-      // либо следующий проход добьёт, либо она осядет как failed в логе.
+      // Заявка уже сохранена, поэтому сбой почты не теряет её: она остаётся
+      // в очереди. Статус failed больше не терминальный — он лишь означает,
+      // что быстрые попытки исчерпаны и следующая будет нескоро.
       const status: MailStatus = attempts >= maxAttempts ? 'failed' : 'pending';
       deps.store.setMailStatus(lead.id, status, attempts);
-      console.error(`[mail] lead ${lead.id} attempt ${attempts} failed:`, err);
+
+      if (status === 'failed') {
+        console.error(
+          `[mail] ALERT lead ${lead.id} (${lead.name}, ${lead.phone}) не доставлен ` +
+            `за ${attempts} попыток, ждёт следующего захода:`,
+          err,
+        );
+      } else {
+        console.error(`[mail] lead ${lead.id} attempt ${attempts} failed:`, err);
+      }
       return status;
+    } finally {
+      inFlight.delete(lead.id);
     }
   }
 
-  async function retryPending(): Promise<void> {
+  async function retryPending(now: number = Date.now()): Promise<void> {
     for (const lead of deps.store.pendingMail(maxAttempts)) {
+      await deliver(lead);
+    }
+    // Заявки, отложенные после исчерпания быстрых попыток: их черёд приходит
+    // реже, но они не выпадают из очереди навсегда.
+    for (const lead of deps.store.dueForRetry(now)) {
       await deliver(lead);
     }
   }

@@ -6,6 +6,9 @@ import type { LeadInput } from './lead-schema.js';
 
 export type MailStatus = 'sent' | 'pending' | 'failed';
 
+/** Пауза перед тем, как вернуть в очередь заявку, исчерпавшую быстрые попытки. */
+const RETRY_BACKOFF_MS = 60 * 60 * 1000;
+
 export type LeadRow = {
   id: number;
   name: string;
@@ -15,6 +18,7 @@ export type LeadRow = {
   claimed_at: string | null;
   mail_status: MailStatus;
   mail_attempts: number;
+  mail_last_attempt: string | null;
   created_at: string;
   ip: string | null;
 };
@@ -25,6 +29,8 @@ export type Store = {
   markClaimed(token: string, tgUserId: number): boolean;
   setMailStatus(id: number, status: MailStatus, attempts: number): void;
   pendingMail(maxAttempts: number): LeadRow[];
+  dueForRetry(now: number): LeadRow[];
+  countUndelivered(): number;
   close(): void;
 };
 
@@ -48,6 +54,13 @@ export function createStore(path: string): Store {
     );
   `);
 
+  // Колонка добавлена позже схемы, поэтому ставится отдельно:
+  // на уже работающей базе CREATE TABLE IF NOT EXISTS её не создаст.
+  const columns = db.prepare('PRAGMA table_info(leads)').all() as { name: string }[];
+  if (!columns.some((c) => c.name === 'mail_last_attempt')) {
+    db.exec('ALTER TABLE leads ADD COLUMN mail_last_attempt TEXT');
+  }
+
   const insert = db.prepare(
     `INSERT INTO leads (name, phone, token, created_at, ip)
      VALUES (@name, @phone, @token, @created_at, @ip)`,
@@ -61,12 +74,24 @@ export function createStore(path: string): Store {
      WHERE token = ? AND claimed_at IS NULL`,
   );
   const status = db.prepare(
-    'UPDATE leads SET mail_status = ?, mail_attempts = ? WHERE id = ?',
+    `UPDATE leads SET mail_status = ?, mail_attempts = ?, mail_last_attempt = ?
+     WHERE id = ?`,
   );
   const pending = db.prepare(
     `SELECT * FROM leads
      WHERE mail_status = 'pending' AND mail_attempts < ?
      ORDER BY id ASC LIMIT 20`,
+  );
+  // Заявки, которые исчерпали быстрые попытки, но всё ещё не доставлены.
+  // Пауза растёт с числом попыток, чтобы не долбить лежащий SMTP.
+  const stale = db.prepare(
+    `SELECT * FROM leads
+     WHERE mail_status = 'failed'
+       AND (mail_last_attempt IS NULL OR mail_last_attempt <= ?)
+     ORDER BY id ASC LIMIT 20`,
+  );
+  const undelivered = db.prepare(
+    `SELECT COUNT(*) AS n FROM leads WHERE mail_status <> 'sent'`,
   );
 
   return {
@@ -91,11 +116,21 @@ export function createStore(path: string): Store {
     },
 
     setMailStatus(id, mailStatus, attempts) {
-      status.run(mailStatus, attempts, id);
+      status.run(mailStatus, attempts, new Date().toISOString(), id);
     },
 
     pendingMail(maxAttempts) {
       return pending.all(maxAttempts) as LeadRow[];
+    },
+
+    dueForRetry(now) {
+      // Час на попытку сверх быстрых, но не дольше суток между заходами.
+      const threshold = new Date(now - RETRY_BACKOFF_MS).toISOString();
+      return stale.all(threshold) as LeadRow[];
+    },
+
+    countUndelivered() {
+      return (undelivered.get() as { n: number }).n;
     },
 
     close() {

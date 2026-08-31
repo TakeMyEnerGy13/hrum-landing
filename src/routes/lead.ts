@@ -22,7 +22,7 @@ export function registerLeadRoute(app: FastifyInstance, deps: LeadRouteDeps): vo
 
       const spam = detectSpam({
         website: typeof body.website === 'string' ? body.website : undefined,
-        renderedAt: typeof body.renderedAt === 'number' ? body.renderedAt : undefined,
+        elapsedMs: typeof body.elapsedMs === 'number' ? body.elapsedMs : undefined,
       });
 
       if (spam) {
@@ -38,12 +38,12 @@ export function registerLeadRoute(app: FastifyInstance, deps: LeadRouteDeps): vo
 
       const lead = deps.store.insertLead({ ...result.value, ip: request.ip });
 
-      try {
-        await deps.mailer.deliver(lead);
-      } catch (err) {
-        // Заявка уже в базе, ретрай подберёт её позже — пользователя это не касается.
+      // Письмо отправляется не дожидаясь ответа: посетителю незачем смотреть
+      // на «Секунду…», пока тормозит чужой SMTP. Заявка уже в базе, сбой
+      // подхватит очередь повторов.
+      void deps.mailer.deliver(lead).catch((err) => {
         request.log.error({ err }, 'mail delivery threw');
-      }
+      });
 
       return reply.send({ redirect: link(lead.token) });
     },

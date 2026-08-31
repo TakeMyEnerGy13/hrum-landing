@@ -13,10 +13,17 @@ export type ServerDeps = {
   mailer: Mailer;
   botUsername: string;
   publicDir?: string;
+  trustProxy?: string | boolean;
 };
 
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false, trustProxy: true });
+  // trustProxy: true заставляло Fastify верить любому X-Forwarded-For, а через
+  // него подставлять произвольный request.ip — лимит заявок обходился одной
+  // строкой заголовка. Доверяем только своему прокси на петле.
+  const app = Fastify({
+    logger: false,
+    trustProxy: deps.trustProxy ?? '127.0.0.1',
+  });
 
   // Плагин бросает то, что вернёт errorResponseBuilder, а Fastify берёт код
   // ответа из statusCode брошенного объекта. Обычный литерал его не несёт и
@@ -48,7 +55,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   registerLeadRoute(app, deps);
 
-  app.get('/healthz', async () => ({ ok: true }));
+  // undelivered виден снаружи: молчащая почта перестаёт быть незаметной.
+  app.get('/healthz', async () => ({
+    ok: true,
+    undelivered: deps.store.countUndelivered(),
+  }));
 
   return app;
 }
