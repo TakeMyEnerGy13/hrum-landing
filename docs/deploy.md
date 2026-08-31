@@ -7,6 +7,37 @@
 выкаткой проверить, что порт 3000 свободен, и снять резервную копию
 конфига Caddy.
 
+## Публичный доступ: Tailscale Funnel
+
+Порт 443 на сервере занят VPN (xray), а Caddy отдаёт HTTPS на нестандартном
+порту 88 — обычная ссылка через него не работает. Поэтому сайт смотрит
+наружу через Tailscale Funnel: трафик приходит по зашифрованному каналу
+Tailscale прямо на `localhost:3000`, новых слушающих портов на сервере
+не появляется и конфигурация VPN не меняется.
+
+```bash
+tailscale up --hostname=hrum-landing   # разовый вход по ссылке из вывода
+tailscale funnel --bg 3000             # разовое разрешение Funnel в панели
+tailscale funnel status                # проверить
+```
+
+Адрес: `https://hrum-landing.taile9bb5d.ts.net` — постоянный, переживает
+перезапуски. Сертификат выписывает Tailscale.
+
+Отключить публикацию: `tailscale funnel --https=443 off`.
+
+**Запасной вариант.** Если Funnel окажется недоступен (он в статусе беты),
+быстрый туннель Cloudflare поднимается одной командой и даёт временный
+адрес:
+
+```bash
+cloudflared tunnel --url http://localhost:3000
+```
+
+Юнит для него лежит в `/etc/systemd/system/hrum-tunnel.service`
+(выключен): `systemctl enable --now hrum-tunnel`, адрес искать в
+`journalctl -u hrum-tunnel | grep trycloudflare`.
+
 ## Первая выкатка
 
 ### 1. Поддомен
@@ -48,7 +79,7 @@ ssh -i ~/.ssh/redpill_vps root@89.127.202.41 \
 
 ```
 PORT=3000
-SITE_URL=https://<имя>.duckdns.org
+SITE_URL=https://hrum-landing.taile9bb5d.ts.net
 AUTHOR_NAME=<ФИО исполнителя>
 BOT_TOKEN=<токен от BotFather>
 BOT_USERNAME=<имя бота без @>

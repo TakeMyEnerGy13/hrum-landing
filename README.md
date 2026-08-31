@@ -4,6 +4,18 @@
 письма на почту и Telegram-бот, который встречает посетителя после отправки
 формы и здоровается по имени из заявки.
 
+## Где живёт
+
+| | |
+|---|---|
+| Сайт | https://hrum-landing.taile9bb5d.ts.net |
+| Бот | https://t.me/hrumhrumtzbot |
+| Заявки уходят на | superhumansmm@yandex.ru |
+
+Сайт и бот работают одним процессом на VPS. Наружу он смотрит через
+Tailscale Funnel: адрес постоянный, сертификат Let's Encrypt, при этом
+на сервере не открыт ни один дополнительный порт.
+
 ## Стек
 
 Node 20+, TypeScript (ESM), Fastify, grammY, better-sqlite3, nodemailer, vitest.
